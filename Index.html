@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buscaminas de Primos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow: hidden; /* Evita el scroll en el cuerpo principal */
+            background-color: #FDF6E3; /* Color arena de fondo */
+        }
+        .font-cinzel {
+            font-family: 'Cinzel', serif;
+        }
+        .game-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        .game-container::-webkit-scrollbar-track {
+            background: #eaddc7;
+        }
+        .game-container::-webkit-scrollbar-thumb {
+            background: #a8957a;
+            border-radius: 4px;
+        }
+        .game-container::-webkit-scrollbar-thumb:hover {
+            background: #8b795e;
+        }
+        .cell {
+            transition: all 0.2s ease-in-out;
+            border-bottom: 4px solid rgba(0,0,0,0.2);
+        }
+        .cell:hover:not(:disabled) {
+            transform: scale(1.05) translateY(-2px);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            z-index: 10;
+        }
+        .cell:disabled {
+            cursor: not-allowed;
+            border-bottom-width: 2px;
+            transform: translateY(2px);
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-stone-800 flex flex-col items-center justify-center min-h-screen p-4">
+
+    <div id="game-container" class="game-container w-full max-w-4xl h-[95vh] bg-[#F5EFE6] rounded-2xl shadow-2xl border border-stone-300 flex flex-col p-4 sm:p-6 lg:p-8 overflow-y-auto">
+        <!-- Encabezado -->
+        <header class="text-center border-b-2 border-stone-300 pb-4 mb-4 fade-in">
+            <h1 class="font-cinzel text-4xl sm:text-5xl font-bold text-stone-800 tracking-wider">Buscaminas de Primos</h1>
+            <p class="text-stone-600 mt-3">El objetivo: ¡Haz clic en todos los números compuestos para despejar el tablero!</p>
+            <p class="text-stone-500 mt-1 text-sm">Profesor Daniel Chablé</p>
+        </header>
+
+        <!-- Controles y Estado del Juego -->
+        <div class="flex flex-col sm:flex-row justify-between items-center my-4 fade-in" style="animation-delay: 0.2s;">
+            <div id="status-info" class="text-lg font-semibold text-teal-800 mb-2 sm:mb-0">
+                Compuestos restantes: <span id="counter" class="bg-teal-100 text-teal-900 font-bold rounded-full px-3 py-1"></span>
+            </div>
+            <button id="reset-button" class="bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 px-6 rounded-lg shadow-md transition-transform transform hover:scale-105 border-b-4 border-teal-800 hover:border-teal-900 active:border-b-2">
+                Reiniciar Juego
+            </button>
+        </div>
+        <div id="status-message" class="text-center h-8 my-2 font-bold text-xl"></div>
+
+        <!-- Tablero del Juego -->
+        <div id="game-board" class="grid grid-cols-10 gap-2 w-full mx-auto fade-in" style="animation-delay: 0.4s;">
+            <!-- Las celdas del 1 al 100 se generarán aquí con JavaScript -->
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Constantes y Variables de Estado
+            const GRID_SIZE = 100;
+            const gameBoard = document.getElementById('game-board');
+            const statusMessage = document.getElementById('status-message');
+            const counterElement = document.getElementById('counter');
+            const resetButton = document.getElementById('reset-button');
+
+            let gameOver = false;
+            let compositeCount = 0;
+            let compositesToFind = 0;
+
+            // --- Lógica del Juego ---
+            function isPrime(num) {
+                if (num <= 1) return false;
+                if (num <= 3) return true;
+                if (num % 2 === 0 || num % 3 === 0) return false;
+                for (let i = 5; i * i <= num; i = i + 6) {
+                    if (num % i === 0 || num % (i + 2) === 0) return false;
+                }
+                return true;
+            }
+
+            function initializeGame() {
+                gameOver = false;
+                compositeCount = 0;
+                compositesToFind = 0;
+                gameBoard.innerHTML = '';
+                statusMessage.textContent = '';
+                statusMessage.className = 'text-center h-8 my-2 font-bold text-xl';
+
+                for (let i = 1; i <= GRID_SIZE; i++) {
+                    if (!isPrime(i) && i !== 1) {
+                        compositesToFind++;
+                    }
+                }
+                updateCounter();
+
+                for (let i = 1; i <= GRID_SIZE; i++) {
+                    const cell = document.createElement('button');
+                    cell.dataset.number = i;
+                    cell.textContent = i; // <-- NÚMERO VISIBLE
+                    // Estilo de celda "tableta de arcilla"
+                    cell.className = 'cell w-full aspect-square rounded-lg font-bold text-lg bg-stone-300 hover:bg-stone-400 text-stone-700';
+                    
+                    if (i === 1) {
+                        cell.disabled = true;
+                        cell.classList.remove('bg-stone-300', 'hover:bg-stone-400', 'text-stone-700');
+                        cell.classList.add('bg-stone-500', 'text-white');
+                    } else {
+                        cell.addEventListener('click', handleCellClick);
+                    }
+                    gameBoard.appendChild(cell);
+                }
+            }
+
+            function handleCellClick() {
+                if (gameOver || this.disabled) return;
+                const number = parseInt(this.dataset.number);
+                if (isPrime(number)) {
+                    handleLoss(this);
+                } else {
+                    handleCorrectClick(this, number);
+                }
+            }
+
+            function handleCorrectClick(cell, number) {
+                cell.disabled = true;
+                cell.classList.remove('bg-stone-300', 'hover:bg-stone-400', 'text-stone-700');
+                // Color "excavado" o correcto
+                cell.classList.add('bg-lime-200', 'text-lime-900', 'transform');
+                compositeCount++;
+                updateCounter();
+                if (compositeCount === compositesToFind) {
+                    handleWin();
+                }
+            }
+
+            function handleLoss(clickedCell) {
+                gameOver = true;
+                statusMessage.textContent = '¡Oh no! Has hecho clic en un número primo.';
+                statusMessage.classList.add('text-red-600');
+                const cells = gameBoard.querySelectorAll('.cell');
+                cells.forEach(cell => {
+                    const num = parseInt(cell.dataset.number);
+                    if (isPrime(num)) {
+                        cell.disabled = true;
+                        cell.classList.remove('bg-stone-300', 'hover:bg-stone-400', 'text-stone-700');
+                        // Color de error para primos no seleccionados
+                        cell.classList.add('bg-red-300', 'text-red-900');
+                    }
+                });
+                // Resaltar el primo que fue clickeado
+                clickedCell.classList.remove('bg-red-300');
+                clickedCell.classList.add('bg-red-600', 'text-white', 'ring-4', 'ring-red-400');
+            }
+
+            function handleWin() {
+                gameOver = true;
+                statusMessage.textContent = '¡Felicidades! Encontraste todos los compuestos.';
+                statusMessage.classList.add('text-amber-600');
+                const cells = gameBoard.querySelectorAll('.cell');
+                cells.forEach(cell => {
+                    if (!cell.disabled && cell.dataset.number !== '1') {
+                        const num = parseInt(cell.dataset.number);
+                        cell.disabled = true;
+                        cell.classList.remove('bg-stone-300', 'hover:bg-stone-400', 'text-stone-700');
+                        // Color dorado para los primos "tesoro"
+                        cell.classList.add('bg-amber-300', 'text-amber-900');
+                    }
+                });
+            }
+
+            function updateCounter() {
+                counterElement.textContent = compositesToFind - compositeCount;
+            }
+
+            resetButton.addEventListener('click', initializeGame);
+            initializeGame();
+        });
+    </script>
+</body>
+</html>
+
+
